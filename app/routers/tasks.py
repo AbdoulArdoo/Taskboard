@@ -1,8 +1,12 @@
-from fastapi import APIRouter, HTTPException
+from typing import Annotated
+
+from fastapi import APIRouter, HTTPException, Path
 
 from app.schemas import Task, TaskCreate, TaskUpdate
 
 router = APIRouter(prefix="/tasks", tags=["tasks"])
+
+TaskId = Annotated[int, Path(ge=1)]
 
 # In-memory storage: replaced by a database in a later session
 _tasks: dict[int, Task] = {}
@@ -16,7 +20,7 @@ def reset_storage() -> None:
     _next_id = 1
 
 
-def _get_task_or_404(task_id: int) -> Task:
+def _get_or_404(task_id: int) -> Task:
     task = _tasks.get(task_id)
     if task is None:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -38,13 +42,13 @@ def list_tasks() -> list[Task]:
 
 
 @router.get("/{task_id}", response_model=Task)
-def get_task(task_id: int) -> Task:
-    return _get_task_or_404(task_id)
+def get_task(task_id: TaskId) -> Task:
+    return _get_or_404(task_id)
 
 
 @router.patch("/{task_id}", response_model=Task)
-def update_task(task_id: int, payload: TaskUpdate) -> Task:
-    task = _get_task_or_404(task_id)
+def update_task(task_id: TaskId, payload: TaskUpdate) -> Task:
+    task = _get_or_404(task_id)
     changes = payload.model_dump(exclude_unset=True)
     updated = task.model_copy(update=changes)
     _tasks[task_id] = updated
@@ -52,6 +56,6 @@ def update_task(task_id: int, payload: TaskUpdate) -> Task:
 
 
 @router.delete("/{task_id}", status_code=204)
-def delete_task(task_id: int) -> None:
-    _get_task_or_404(task_id)
+def delete_task(task_id: TaskId) -> None:
+    _get_or_404(task_id)
     del _tasks[task_id]
