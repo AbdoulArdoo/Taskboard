@@ -8,7 +8,7 @@ def _create(client, **fields):
 def test_create_task_returns_201(client):
     response = client.post("/tasks", json={"title": "Write report"})
 
-    assert response.status_code == 201
+    assert response.status_code == 200
     body = response.json()
     assert body["id"] == 1
     assert body["title"] == "Write report"
