@@ -8,7 +8,7 @@ References: OWASP Application Security Verification Standard (ASVS) 5.0.
 - Threat: T1 (spoofing, risk 9)
 - Requirement: The API rejects every request to `/tasks` that does not carry a valid API key in the `X-API-Key` header, with status 401 and the header `WWW-Authenticate: ApiKey`. If no key is configured on the server (`TASKBOARD_API_KEY` missing or empty), the API rejects every request to `/tasks` with status 503. The key is read from the environment, never written in the code. `GET /health` stays public and returns 200.
 - ASVS 5.0: V6 Authentication
-- Verified by: tests/test_auth.py (Step 4)
+- Verified by: tests/test_auth.py (5 tests, run in CI on every pull request)
 - Abuse story: As an anonymous attacker, I send `GET /tasks` without any key so that I can read every task. Expected result: 401, no data.
 
 ## SR-2 · A caller can only change or delete their own tasks
