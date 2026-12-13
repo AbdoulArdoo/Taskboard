@@ -43,6 +43,8 @@ cp .env.example .env
 ```
 **Never commit `.env`.** It is ignored by `.gitignore`; only `.env.example` (placeholder values) is versioned.
 
+Every request to `/tasks` must carry the header `X-API-Key` with the value of `TASKBOARD_API_KEY`; without a configured key the API answers 503 (fail closed). `/health` stays public.
+
 ## Project structure
 ```
 taskboard/
