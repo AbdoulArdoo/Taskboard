@@ -1,3 +1,5 @@
+import logging
+from datetime import UTC, datetime
 from typing import Annotated
 
 from fastapi import APIRouter, Depends, HTTPException, Path
@@ -10,6 +12,8 @@ router = APIRouter(
     tags=["tasks"],
     dependencies=[Depends(require_api_key)],
 )
+
+logger = logging.getLogger("taskboard.audit")
 
 TaskId = Annotated[int, Path(ge=1)]
 
@@ -64,3 +68,9 @@ def update_task(task_id: TaskId, payload: TaskUpdate) -> Task:
 def delete_task(task_id: TaskId) -> None:
     _get_or_404(task_id)
     del _tasks[task_id]
+    # Audit trail (T6): task id and time only, never the API key.
+    logger.info(
+        "task deleted id=%s at=%s",
+        task_id,
+        datetime.now(UTC).isoformat(),
+    )
