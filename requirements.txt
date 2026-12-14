@@ -4,3 +4,4 @@ pytest
 httpx
 pytest-cov
 ruff
+jinja2==3.1.2
