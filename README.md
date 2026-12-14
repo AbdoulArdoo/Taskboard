@@ -1,5 +1,7 @@
 # TaskBoard v0.1
 
+![CI](https://github.com/AbdoulArdoo/taskboard/actions/workflows/ci.yml/badge.svg)
+
 ## Purpose
 TaskBoard is a small task-management REST API built with FastAPI for the ESIEE DevSecOps course. It exposes CRUD endpoints on tasks, stored in memory for now.
 
