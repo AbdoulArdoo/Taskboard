@@ -24,7 +24,7 @@ References: OWASP Application Security Verification Standard (ASVS) 5.0.
 - Threat: T3 (denial of service, risk 9)
 - Requirement: A single API key can create at most 60 tasks per minute; above that, the API returns 429. The store holds at most 10 000 tasks; above that, `POST /tasks` returns 507 and existing tasks stay readable. Titles stay limited to 200 characters and descriptions to 2 000 (already enforced, 422 otherwise).
 - ASVS 5.0: V2 Validation and Business Logic, V4 API and Web Service
-- Verified by: not yet (planned for a later session); length limits already verified by `test_too_long_title_is_rejected` and `test_too_long_description_is_rejected`
+- Verified by: not yet (planned for a later session); length limits already verified by `test_too_long_title_is_rejected`, `test_too_long_description_is_rejected`, `test_huge_title_is_rejected` and `test_huge_description_is_rejected` (100 000 characters, 422)
 - Abuse story: As an attacker with a valid key, I send 100 000 `POST /tasks` requests in a loop so that the server runs out of memory and the API goes down for everyone. Expected result: 429 after the 60th request in a minute, and the API keeps answering `GET /health` with 200.
 
 ## SR-4 · Dependencies are pinned and audited
