@@ -1,7 +1,8 @@
 # Image hardening
 
 Session 5 lab: TaskBoard packaged in a container image, measured before and after hardening.
-
+| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | |
+| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | |
 | Measure | Naive image | Hardened image |
 |---|---|---|
 | Image size | 2.3 GB on disk (567 MB content size) | |
@@ -28,3 +29,17 @@ Session 5 lab: TaskBoard packaged in a container image, measured before and afte
 
 **3. What can an attacker do as root that an unprivileged user could not?**
 With a remote code execution bug such as the `/debug/calc` `eval` of session 4, the attacker runs code with the rights of the API process. As root inside the container they can install tools (`apt-get install`), modify or replace any file, including the application code, read every file in the image (including `.git` and the key), and change the system configuration. Root also makes a container escape much more dangerous: a kernel or runtime vulnerability, or a badly configured container (privileged, mounted Docker socket), turns root in the container into root on the host. An unprivileged user could only read and write the few files it owns.
+## Findings
+
+### Hadolint
+- **DL3042** (line 4): `pip install` keeps its download cache inside the image, making it bigger for nothing. Fix in Step 4: `pip install --no-cache-dir`.
+- **DL3064** (line 5): sensitive data in an `ENV` line. The API key becomes part of the image configuration. Fix in Step 4: remove the line; the key is given at runtime (`docker run -e`, a Kubernetes Secret in production).
+- **DL3025** (line 7): `CMD` in shell form starts `/bin/sh`, which then starts uvicorn, so uvicorn does not receive Docker's stop signal and cannot shut down cleanly. Fix in Step 4: exec form `CMD ["uvicorn", ...]`.
+
+### Trivy config
+- **DS-0002** (HIGH): no `USER` instruction, so the API runs as root. A remote code execution gives the attacker root inside the container. Fix in Step 4: system user `taskboard` with UID 10001 and `USER 10001`.
+- **DS-0031** (CRITICAL): possible exposure of the secret env `TASKBOARD_API_KEY`. Anyone who can pull the image can read it with `docker inspect`. Fix in Step 4: same as DL3064, no secret in the Dockerfile.
+- **DS-0026** (LOW): no `HEALTHCHECK`, so Docker cannot tell whether the API still answers. Fix in Step 4: a `HEALTHCHECK` calling `/health` with Python's `urllib`.
+
+### Question: did any tool flag the secret?
+Yes, with our current versions both did: Hadolint 2.16 (DL3064) and Trivy (DS-0031, CRITICAL). But both only matched the variable **name** (`..._API_KEY`). They never looked at the value. The same key in `ENV TB_CFG=dev-key-not-for-prod` would pass both tools, and older versions of the tools did not have these rules at all. Scanners are a safety net that only finds what their rules describe. Secrets must be kept out by design (runtime injection, `.dockerignore`, code review), and the tools only confirm it.
