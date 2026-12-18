@@ -1,18 +1,17 @@
 # Image hardening
 
 Session 5 lab: TaskBoard packaged in a container image, measured before and after hardening.
-| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | |
-| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | |
+
 | Measure | Naive image | Hardened image |
 |---|---|---|
 | Image size | 2.3 GB on disk (567 MB content size) | |
 | User running the API | root (`uid=0(root) gid=0(root)`) | |
 | Files copied that should not be there | `.git/`, `.venv/`, `.github/`, `.coverage`, `.pytest_cache/`, `.ruff_cache/`, `reports/`, `tests/`, `docs/`, `Dockerfile`, `.gitleaks.toml`, `.gitleaksignore`, `.gitignore` | |
 | Secret visible with docker inspect or history | Yes: `TASKBOARD_API_KEY=dev-key-not-for-prod` in both | |
-| HIGH + CRITICAL vulnerabilities (Trivy) | _Step 3_ | |
-| Of which with a fix available | _Step 3_ | |
-| Hadolint warnings | _Step 2_ | |
-| Trivy config findings (HIGH, CRITICAL) | _Step 2_ | |
+| HIGH + CRITICAL vulnerabilities (Trivy) | 576: OS (Debian 13.8) 570 = 565 HIGH + 5 CRITICAL; Python packages 6 HIGH | |
+| Of which with a fix available | 222: OS 216 = 215 HIGH + 1 CRITICAL; Python packages 6 HIGH | |
+| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | |
+| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | |
 
 ## Step 1 · Questions on the naive image
 
@@ -43,3 +42,23 @@ With a remote code execution bug such as the `/debug/calc` `eval` of session 4, 
 
 ### Question: did any tool flag the secret?
 Yes, with our current versions both did: Hadolint 2.16 (DL3064) and Trivy (DS-0031, CRITICAL). But both only matched the variable **name** (`..._API_KEY`). They never looked at the value. The same key in `ENV TB_CFG=dev-key-not-for-prod` would pass both tools, and older versions of the tools did not have these rules at all. Scanners are a safety net that only finds what their rules describe. Secrets must be kept out by design (runtime injection, `.dockerignore`, code review), and the tools only confirm it.
+
+## Step 3 · Scanning the naive image
+
+Trivy 0.77 on `naive.tar` (`--severity HIGH,CRITICAL`): **576** findings, **222** of them with a fixed version (`--ignore-unfixed`).
+
+| Target | HIGH + CRITICAL | With a fix |
+|---|---|---|
+| Operating system (Debian 13.8, 467 packages) | 570 (565 HIGH, 5 CRITICAL) | 216 (215 HIGH, 1 CRITICAL) |
+| Python packages | 6 (6 HIGH) | 6 |
+| **Total** | **576** | **222** |
+
+**1. What share comes from the operating system, and what share from Python packages?**
+Operating system: 570 / 576 = 0.990, so about **99 %**. Python packages: 6 / 576 = 0.010, so about **1 %**.
+In session 4, pip-audit only covered the Python side, and only the packages listed in `requirements.txt`. It never saw the Debian packages. Note also that the 6 Python findings (`mcp`, `msgpack`...) do not come from TaskBoard's `requirements.txt` at all: they come from the laptop's `.venv/` (tools such as Semgrep installed for session 4) that `COPY . .` put into the image. Neither pip-audit nor our CI would ever have scanned them.
+
+**2. One CRITICAL finding in an operating system package: is the package needed to run FastAPI?**
+`openssh-client` (CVE-2026-60002, use-after-free, no fix yet). An SSH client is useless to a web API: the full `python:3.12` image ships it, together with compilers, `libxml2-dev` (CVE-2026-6653, CRITICAL) and kernel headers `linux-libc-dev` (CVE-2026-139281, CRITICAL), because it is a build environment. None of them is needed at runtime. The fix is not to patch them one by one, but to start from a smaller base image without them (`python:3.12-slim`, Step 4).
+
+**3. Did Trivy find a secret in the image?**
+No: the Secrets column is empty for every target. Yet the image contains the API key in its configuration (`ENV`, visible with `docker inspect`) and the old admin token in `.git/`. Trivy's image secret scanner reads the files of the image, not its configuration, and does not decompress Git objects. One more reason not to rely only on a scanner to keep secrets out.
