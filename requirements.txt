@@ -1,6 +1,2 @@
 fastapi
 uvicorn[standard]
-pytest
-httpx
-pytest-cov
-ruff
