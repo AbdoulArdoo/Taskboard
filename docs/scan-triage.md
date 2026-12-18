@@ -33,6 +33,11 @@ Tools: Bandit (SAST), pip-audit (SCA), gitleaks (secrets).
 
 **Would GitHub secret scanning have recognised `tb_admin_...`?** No. GitHub recognises the formats of known providers (AWS, Stripe, GitHub tokens...), not a format we invented, and default gitleaks rules did not catch it either. One tool alone misses things: we combine several (Bandit B105, gitleaks with a custom rule, GitHub push protection) and keep secrets out of the code in the first place.
 
+## Bonus 3: CodeQL compared with Bandit
+
+We enabled CodeQL default setup (Settings → Advanced Security). Its first analysis ran on `main`, after the debug router was fixed, and reported **0 code scanning alerts**, like Bandit and Semgrep on the same code.
+CodeQL works differently from Bandit: instead of matching dangerous patterns line by line, it follows the data flow from a user input (a query parameter such as `host`) to a dangerous sink (`subprocess.run`, `eval`), so it would report the injection itself rather than the mere use of `shell=True`. Its limit here is that it only analyses the default branch and pull requests, so it could not be compared on the vulnerable commit `e5e9297`; it will now also run on every new pull request and catch the next risky change.
+
 ## Limits
 
 - **Which threats from session 3 did the scanners find?** Partly T4 (dependency tampering): pip-audit catches *known* vulnerable versions, which is one part of SR-4. They found nothing about T1, T2, T3 or T5, because those are about missing controls and design, not dangerous lines of code.
