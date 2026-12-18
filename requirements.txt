@@ -4,3 +4,5 @@ pytest
 httpx
 pytest-cov
 ruff
+fastapi
+uvicorn[standard]
