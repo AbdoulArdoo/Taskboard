@@ -1,8 +1,7 @@
 # Image hardening
 
 Session 5 lab: TaskBoard packaged in a container image, measured before and after hardening.
-| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | 0 |
-| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | 0 |
+
 | Measure | Naive image | Hardened image |
 |---|---|---|
 | Image size | 2.3 GB on disk (567 MB content size) | |
@@ -11,8 +10,8 @@ Session 5 lab: TaskBoard packaged in a container image, measured before and afte
 | Secret visible with docker inspect or history | Yes: `TASKBOARD_API_KEY=dev-key-not-for-prod` in both | |
 | HIGH + CRITICAL vulnerabilities (Trivy) | 576: OS (Debian 13.8) 570 = 565 HIGH + 5 CRITICAL; Python packages 6 HIGH | |
 | Of which with a fix available | 222: OS 216 = 215 HIGH + 1 CRITICAL; Python packages 6 HIGH | |
-| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | |
-| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | |
+| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | 0 |
+| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | 0 |
 
 ## Step 1 · Questions on the naive image
 
@@ -29,6 +28,7 @@ Session 5 lab: TaskBoard packaged in a container image, measured before and afte
 
 **3. What can an attacker do as root that an unprivileged user could not?**
 With a remote code execution bug such as the `/debug/calc` `eval` of session 4, the attacker runs code with the rights of the API process. As root inside the container they can install tools (`apt-get install`), modify or replace any file, including the application code, read every file in the image (including `.git` and the key), and change the system configuration. Root also makes a container escape much more dangerous: a kernel or runtime vulnerability, or a badly configured container (privileged, mounted Docker socket), turns root in the container into root on the host. An unprivileged user could only read and write the few files it owns.
+
 ## Findings
 
 ### Hadolint
@@ -63,6 +63,7 @@ In session 4, pip-audit only covered the Python side, and only the packages list
 
 **3. Did Trivy find a secret in the image?**
 No: the Secrets column is empty for every target. Yet the image contains the API key in its configuration (`ENV`, visible with `docker inspect`) and the old admin token in `.git/`. Trivy's image secret scanner reads the files of the image, not its configuration, and does not decompress Git objects. One more reason not to rely only on a scanner to keep secrets out.
+
 ## Step 4 · Hardening
 
 **Why is `.env` in `.dockerignore` when it is already in `.gitignore`?**
