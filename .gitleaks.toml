@@ -1,0 +1,16 @@
+# gitleaks configuration for TaskBoard (session 4 lab).
+# Keep every default rule, and add one rule for our own token format,
+# which the generic rules do not detect.
+[extend]
+useDefault = true
+
+[[rules]]
+id = "taskboard-admin-token"
+description = "TaskBoard admin token (tb_admin_ prefix)"
+regex = '''tb_admin_[A-Za-z0-9]{16,}'''
+keywords = ["tb_admin_"]
+
+# docs/scan-triage.md quotes the fake lab token on purpose, to explain the finding.
+# Only this rule and only this file are allowlisted; every other file stays scanned.
+[[rules.allowlists]]
+paths = ['''docs/scan-triage\.md''']
