@@ -1,7 +1,8 @@
 # Image hardening
 
 Session 5 lab: TaskBoard packaged in a container image, measured before and after hardening.
-
+| Hadolint warnings | 3 (DL3042, DL3064, DL3025) | 0 |
+| Trivy config findings (HIGH, CRITICAL) | 2 (HIGH: DS-0002, CRITICAL: DS-0031) | 0 |
 | Measure | Naive image | Hardened image |
 |---|---|---|
 | Image size | 2.3 GB on disk (567 MB content size) | |
@@ -62,3 +63,17 @@ In session 4, pip-audit only covered the Python side, and only the packages list
 
 **3. Did Trivy find a secret in the image?**
 No: the Secrets column is empty for every target. Yet the image contains the API key in its configuration (`ENV`, visible with `docker inspect`) and the old admin token in `.git/`. Trivy's image secret scanner reads the files of the image, not its configuration, and does not decompress Git objects. One more reason not to rely only on a scanner to keep secrets out.
+## Step 4 · Hardening
+
+**Why is `.env` in `.dockerignore` when it is already in `.gitignore`?**
+`.gitignore` only tells Git what not to commit. `docker build` does not use Git: it sends the local folder (the build context) to the builder. A real `.env` on a developer's laptop is never in the repository but would still be sent to the build and copied by any `COPY . .`. `.dockerignore` is the only file that stops it.
+
+**What does each runtime option prevent?**
+- `--read-only`: the container's file system cannot be written. An attacker with code execution cannot drop tools or scripts, modify the application code, or persist anything.
+- `--cap-drop ALL`: removes every Linux capability (for example `NET_RAW` for crafted packets, `CHOWN`, `SETUID`). Even a process running as root inside the container cannot use these kernel privileges.
+- `--security-opt no-new-privileges`: a process can never gain more privileges than it started with, so setuid binaries (`su`, `passwd`...) cannot be used to become root.
+
+**The API still works with a read-only file system. What does that tell us?**
+The image is stateless: the API writes nothing to disk at runtime (no `.pyc` thanks to `PYTHONDONTWRITEBYTECODE`, logs go to stdout, tasks are kept in memory). It is ready for `readOnlyRootFilesystem: true` in Kubernetes (Step 5).
+
+**Dev dependencies (bonus 3):** pytest, httpx, pytest-cov and ruff moved to `requirements-dev.txt`. The image installs only `requirements.txt` (fastapi, uvicorn); CI tests install `requirements-dev.txt`.
